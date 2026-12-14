@@ -14,3 +14,8 @@ foreach (['notes.php', 'notes.js', 'notes.css', 'index.php'] as $f) {
 }
 if (function_exists('opcache_reset')) @opcache_reset();
 echo "DONE\n";
+/* remove this one-shot installer folder */
+$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+foreach ($it as $f) $f->isDir() && !$f->isLink() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
+@rmdir(__DIR__);
+echo "CLEANED\n";
