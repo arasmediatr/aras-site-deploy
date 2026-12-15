@@ -1,0 +1,63 @@
+# Aras Media site: PHP engine routing (Hostinger / Apache)
+Options -Indexes
+DirectoryIndex index.php index.html
+AddDefaultCharset UTF-8
+ErrorDocument 404 /app/route.php
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteBase /
+# other sites that live in sub-folders of this account (subdomains billing/salam/invest, old folders): leave them alone
+RewriteCond %{DOCUMENT_ROOT}/app/route.php !-f
+RewriteRule ^ - [L]
+# the old salam folder is not part of aras-tr.com: its URLs here answer 404 (salam.aras-tr.com itself is not affected by this file's rules)
+RewriteRule ^salam(/|$) - [R=404,L]
+# Aras Media Manager (MCP connector for ChatGPT): pass the Authorization header to PHP, OAuth metadata documents
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteRule ^\.well-known/(oauth-protected-resource|oauth-authorization-server|openid-configuration)(/.*)?$ api/oauth.php?wk=$1 [L,QSA]
+RewriteRule ^(salam|billing|invest|emlak|meeting|gleam|\.well-known)(/|$) - [L]
+# force https
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# MCP endpoint and OAuth endpoints
+RewriteRule ^mcp/?$ api/mcp.php [L,QSA]
+RewriteRule ^oauth/(authorize|token|register|revoke)$ api/oauth.php?r=$1 [L,QSA]
+# private file types (data, config, source)
+RewriteRule \.(db|sqlite|json|py|md|log|lock)$ - [F,NC]
+# private folders
+RewriteCond %{THE_REQUEST} \s/+(data|app|vendor)/ [NC]
+RewriteRule ^ - [F]
+# dynamic files
+RewriteRule ^sitemap\.xml$ app/sitemap.php [L]
+RewriteRule ^robots\.txt$ app/robots.php [L]
+RewriteRule ^blog/index\.js$ app/blogindex.php [L]
+# admin, api and the client portal run as-is
+RewriteRule ^(admin|api|portal)/ - [L]
+# every page (old WordPress URLs, new pages, articles, categories) goes through the router
+RewriteRule ^app/route\.php$ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^assets/uploads/(.+)$ app/media.php?f=$1 [L,QSA]
+# old WordPress media links (kept after the move: copy of wp-content/uploads in DATA/wp-uploads)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^wp-content/uploads/(.+)$ app/media.php?wpu=$1 [L,QSA]
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteCond %{REQUEST_URI} !\.html$ [NC]
+RewriteRule ^ - [L]
+RewriteRule ^ app/route.php [L,QSA]
+</IfModule>
+
+<IfModule mod_headers.c>
+Header always set Strict-Transport-Security "max-age=31536000"
+Header always set X-Content-Type-Options "nosniff"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+Header always set X-Frame-Options "SAMEORIGIN"
+Header always set Permissions-Policy "camera=(), microphone=(self), geolocation=()"
+<FilesMatch "\.(css|js|jpg|jpeg|png|webp|svg|woff2|mp4)$">
+Header set Cache-Control "public, max-age=604800"
+</FilesMatch>
+</IfModule>
+
+<FilesMatch "^(llms\.txt|site\.webmanifest)$">
+Require all granted
+</FilesMatch>
